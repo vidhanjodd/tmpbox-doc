@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TMPBOX — Technical Architecture Documentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,300;0,400;0,600;0,700;0,800;0,900;1,400;1,700&family=Barlow:wght@300;400;500;600&family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+/* ─── Reset & Root ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy:      #0a0e1a;
+  --navy2:     #0e1525;
+  --navy3:     #141c30;
+  --navy4:     #1a2540;
+  --orange:    #ff4d00;
+  --orange2:   #ff6a2a;
+  --orange-dim: rgba(255,77,0,0.12);
+  --white:     #ffffff;
+  --off-white: #f2f0eb;
+  --paper:     #faf8f3;
+  --text:      #1a1a1a;
+  --muted:     #6b6b6b;
+  --light:     #b0b0b0;
+  --rule:      #e0ddd6;
+  --rule-dark: rgba(255,255,255,0.08);
+
+  --font-head: 'Barlow Condensed', sans-serif;
+  --font-body: 'Barlow', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --sidebar-w: 270px;
+  --radius: 4px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.7;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ─── Sidebar ───────────────────────────────────────────────────── */
+.sidebar {
+  position: fixed;
+  top: 0; left: 0;
+  width: var(--sidebar-w);
+  height: 100vh;
+  background: var(--navy);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  z-index: 100;
+  border-right: 3px solid var(--orange);
+}
+
+.sidebar-logo {
+  padding: 28px 24px 20px;
+  border-bottom: 1px solid var(--rule-dark);
+  background: var(--navy2);
+}
+
+.logo-mark {
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 28px;
+  letter-spacing: -0.5px;
+  color: var(--white);
+  text-decoration: none;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-transform: uppercase;
+}
+
+.logo-mark .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--orange);
+  flex-shrink: 0;
+  margin-bottom: 2px;
+  align-self: center;
+}
+
+.logo-badge {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: var(--orange);
+  border: 1px solid var(--orange);
+  padding: 2px 6px;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.sidebar-meta {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(255,255,255,0.25);
+  letter-spacing: 0.3px;
+}
+
+.sidebar-nav {
+  padding: 16px 0 40px;
+  flex: 1;
+}
+
+.nav-group {
+  margin-bottom: 4px;
+}
+
+.nav-group-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.2);
+  padding: 16px 24px 5px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 24px;
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.45);
+  text-decoration: none;
+  border-left: 3px solid transparent;
+  transition: all 0.12s;
+  margin-left: -3px;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--white);
+  border-left-color: var(--orange);
+  background: rgba(255,77,0,0.06);
+}
+
+.nav-link .num {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--orange);
+  opacity: 0.6;
+  min-width: 18px;
+}
+
+.nav-link.active .num { opacity: 1; }
+
+/* ─── Progress bar ──────────────────────────────────────────────── */
+.progress-bar {
+  position: fixed;
+  top: 0; left: 0;
+  height: 3px;
+  background: var(--orange);
+  z-index: 999;
+  transition: width 0.1s;
+  width: 0%;
+  box-shadow: 0 0 12px rgba(255,77,0,0.5);
+}
+
+/* ─── Main Content ──────────────────────────────────────────────── */
+.content {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  min-height: 100vh;
+}
+
+/* ─── Hero ──────────────────────────────────────────────────────── */
+.hero {
+  background: var(--navy);
+  padding: 72px 72px 64px;
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 4px;
+  background: var(--orange);
+}
+
+.hero-grid-bg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+.hero-bignum {
+  position: absolute;
+  right: -10px;
+  bottom: -30px;
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 220px;
+  color: rgba(255,255,255,0.02);
+  letter-spacing: -10px;
+  pointer-events: none;
+  line-height: 1;
+  user-select: none;
+}
+
+.hero-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 32px;
+  height: 2px;
+  background: var(--orange);
+  flex-shrink: 0;
+}
+
+.hero h1 {
+  font-family: var(--font-head);
+  font-size: clamp(52px, 7vw, 88px);
+  font-weight: 900;
+  letter-spacing: -1px;
+  text-transform: uppercase;
+  line-height: 0.9;
+  color: var(--white);
+  margin-bottom: 24px;
+}
+
+.hero h1 span {
+  color: var(--orange);
+  display: block;
+}
+
+.hero-desc {
+  font-family: var(--font-body);
+  font-weight: 300;
+  font-size: 17px;
+  color: rgba(255,255,255,0.5);
+  max-width: 560px;
+  line-height: 1.65;
+  margin-bottom: 36px;
+}
+
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border: 1px solid rgba(255,255,255,0.12);
+  color: rgba(255,255,255,0.35);
+  letter-spacing: 0.5px;
+  border-radius: 2px;
+}
+
+.chip.hi { border-color: rgba(255,77,0,0.4); color: var(--orange); }
+.chip.md { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.55); }
+
+/* ─── Sections ──────────────────────────────────────────────────── */
+.section {
+  padding: 64px 72px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.section:nth-child(even) {
+  background: var(--white);
+}
+
+.section-header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 44px;
+}
+
+.section-num {
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 72px;
+  color: transparent;
+  -webkit-text-stroke: 2px var(--orange);
+  line-height: 1;
+  letter-spacing: -2px;
+  margin-top: -8px;
+  user-select: none;
+}
+
+.section h2 {
+  font-family: var(--font-head);
+  font-size: 32px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.3px;
+  color: var(--navy);
+  line-height: 1.05;
+  margin-top: 4px;
+}
+
+.section h2 + p,
+.section > p {
+  color: var(--muted);
+  font-size: 14.5px;
+  margin-top: 8px;
+  max-width: 660px;
+  line-height: 1.8;
+}
+
+.section h3 {
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--navy);
+  margin: 40px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.section h3::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  background: var(--orange);
+  flex-shrink: 0;
+  border-radius: 1px;
+}
+
+.section h3::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+.section h4 {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin: 28px 0 10px;
+}
+
+.section p {
+  color: var(--muted);
+  font-weight: 400;
+  line-height: 1.8;
+  margin-bottom: 14px;
+  max-width: 720px;
+  font-size: 14.5px;
+}
+
+/* ─── Code Blocks ───────────────────────────────────────────────── */
+.code-block {
+  background: var(--navy);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin: 20px 0;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 16px;
+  background: var(--navy2);
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+
+.code-lang {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--orange);
+}
+
+.code-filename {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(255,255,255,0.2);
+}
+
+.code-block pre {
+  padding: 20px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.75;
+  color: rgba(255,255,255,0.65);
+}
+
+.code-block pre .kw  { color: #fff; font-weight: 500; }
+.code-block pre .str { color: #88c8a8; }
+.code-block pre .cm  { color: rgba(255,255,255,0.25); font-style: italic; }
+.code-block pre .num { color: var(--orange2); }
+.code-block pre .fn  { color: #80c8ff; }
+
+/* ─── Tables ────────────────────────────────────────────────────── */
+.table-wrap {
+  overflow-x: auto;
+  margin: 20px 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+thead { background: var(--navy); }
+
+thead th {
+  padding: 11px 14px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  white-space: nowrap;
+}
+
+tbody td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  vertical-align: top;
+  line-height: 1.55;
+}
+
+tbody tr:hover td { background: rgba(255,77,0,0.02); }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--orange);
+  background: var(--orange-dim);
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+td code { font-size: 10.5px; }
+
+.td-type { font-family: var(--font-mono); font-size: 11px; color: #4a90d9; }
+.td-required { font-family: var(--font-mono); font-size: 10px; color: #e06060; font-weight: 600; }
+.td-optional { font-family: var(--font-mono); font-size: 10px; color: var(--light); }
+
+/* ─── Flow diagram ──────────────────────────────────────────────── */
+.flow-diagram {
+  background: var(--navy);
+  border-radius: var(--radius);
+  padding: 32px 24px;
+  margin: 20px 0;
+  overflow-x: auto;
+  border: 1px solid rgba(255,77,0,0.15);
+}
+
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 540px;
+  align-items: stretch;
+}
+
+.flow-row {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  justify-content: center;
+}
+
+.flow-node {
+  background: var(--navy3);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 3px;
+  padding: 9px 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: rgba(255,255,255,0.7);
+  text-align: center;
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+.flow-node.accent { background: rgba(255,77,0,0.15); border-color: rgba(255,77,0,0.5); color: var(--orange2); }
+.flow-node.info   { background: rgba(80,150,255,0.1); border-color: rgba(80,150,255,0.35); color: #80a8ff; }
+.flow-node.warn   { background: rgba(255,190,0,0.08); border-color: rgba(255,190,0,0.3); color: #ffd060; }
+.flow-node.danger { background: rgba(255,80,80,0.08); border-color: rgba(255,80,80,0.3); color: #ff8080; }
+
+.flow-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: rgba(255,255,255,0.2);
+  font-size: 16px;
+  padding: 4px 0;
+  min-height: 28px;
+}
+
+.flow-arrow-h {
+  display: flex;
+  align-items: center;
+  color: rgba(255,255,255,0.2);
+  font-size: 16px;
+  padding: 0 6px;
+}
+
+.flow-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: rgba(255,255,255,0.25);
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+
+/* ─── Callouts ──────────────────────────────────────────────────── */
+.callout {
+  border-left: 3px solid;
+  padding: 13px 16px;
+  margin: 20px 0;
+  font-size: 13px;
+  border-radius: 0 2px 2px 0;
+}
+
+.callout.info   { border-color: #4a90d9; background: rgba(74,144,217,0.06); color: #6aaad9; }
+.callout.warn   { border-color: #f0a020; background: rgba(240,160,32,0.06); color: #c8882a; }
+.callout.danger { border-color: #d94a4a; background: rgba(217,74,74,0.06);  color: #c06060; }
+.callout.tip    { border-color: var(--orange); background: rgba(255,77,0,0.05); color: var(--orange2); }
+
+.callout strong { font-weight: 700; color: inherit; }
+
+/* ─── Badges ────────────────────────────────────────────────────── */
+.badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 2px;
+  letter-spacing: 0.5px;
+}
+.badge.green  { background: rgba(60,180,80,0.12); color: #60c870; border: 1px solid rgba(60,180,80,0.25); }
+.badge.blue   { background: rgba(74,144,217,0.12); color: #6aaad9; border: 1px solid rgba(74,144,217,0.25); }
+.badge.red    { background: rgba(217,74,74,0.12); color: #d97070; border: 1px solid rgba(217,74,74,0.25); }
+
+/* ─── Steps ─────────────────────────────────────────────────────── */
+.steps { display: flex; flex-direction: column; gap: 0; margin: 20px 0; }
+
+.step { display: flex; gap: 20px; position: relative; }
+
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 34px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--rule);
+}
+
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--orange);
+  background: var(--white);
+  color: var(--orange);
+  font-family: var(--font-head);
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+.step-body { padding-bottom: 28px; flex: 1; }
+
+.step-body strong {
+  display: block;
+  font-family: var(--font-head);
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--navy);
+  margin-bottom: 6px;
+}
+
+.step-body p { font-size: 13.5px; color: var(--muted); margin: 0 0 8px; max-width: none; }
+
+/* ─── Two-col ───────────────────────────────────────────────────── */
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0;
+}
+
+@media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+
+.info-card {
+  background: var(--navy);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  border-top: 3px solid var(--orange);
+}
+
+.info-card h5 {
+  font-family: var(--font-head);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--white);
+  margin-bottom: 10px;
+}
+
+.info-card p { font-size: 13px; color: rgba(255,255,255,0.4); margin: 0; max-width: none; }
+.info-card p code { background: rgba(255,77,0,0.15); font-size: 10.5px; }
+
+/* ─── DNS row ───────────────────────────────────────────────────── */
+.dns-row td:first-child { font-family: var(--font-mono); font-size: 11px; color: #4a90d9; font-weight: 600; }
+
+/* ─── Footer ────────────────────────────────────────────────────── */
+.doc-footer {
+  background: var(--navy);
+  padding: 40px 72px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: rgba(255,255,255,0.2);
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 3px solid var(--orange);
+}
+
+.doc-footer a { color: var(--orange); text-decoration: none; }
+.doc-footer strong { color: var(--white); }
+
+/* ─── Mobile ────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  :root { --sidebar-w: 0px; }
+  .sidebar { display: none; }
+  .content { margin-left: 0; }
+  .hero, .section { padding: 40px 24px; }
+  .doc-footer { padding: 28px 24px; }
+  .section-header { grid-template-columns: 1fr; gap: 8px; }
+  .section-num { font-size: 40px; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress"></div>
+
+<!-- ─── Sidebar ────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <a class="logo-mark" href="https://www.tmpbox.lol" target="_blank">
+      <span class="dot"></span>TMPBOX
+    </a>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:10px;">
+      <span class="logo-badge">DOCS</span>
+    </div>
+    <div class="sidebar-meta">v1.0 · 2026-05-06</div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-group">
+      <div class="nav-group-label">Overview</div>
+      <a href="#intro" class="nav-link"><span class="num">00</span> Introduction</a>
+      <a href="#architecture" class="nav-link"><span class="num">01</span> Architecture</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Data Layer</div>
+      <a href="#entities" class="nav-link"><span class="num">02</span> JPA Entities</a>
+      <a href="#retention" class="nav-link"><span class="num">03</span> Retention / TTL</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Mail</div>
+      <a href="#mailgun" class="nav-link"><span class="num">04</span> Mailgun Layer</a>
+      <a href="#parsing" class="nav-link"><span class="num">04b</span> MIME Parsing</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Infrastructure</div>
+      <a href="#aws" class="nav-link"><span class="num">05</span> AWS Stack</a>
+      <a href="#systemd" class="nav-link"><span class="num">05b</span> systemd Service</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Networking</div>
+      <a href="#nginx" class="nav-link"><span class="num">06</span> Nginx Proxy</a>
+      <a href="#ssl" class="nav-link"><span class="num">07</span> SSL / Certbot</a>
+      <a href="#dns" class="nav-link"><span class="num">08</span> DNS / Porkbun</a>
+      <a href="#security" class="nav-link"><span class="num">09</span> Security</a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-group-label">Deploy</div>
+      <a href="#deploy" class="nav-link"><span class="num">10</span> Deploy Workflow</a>
+      <a href="#env" class="nav-link"><span class="num">11</span> Env Variables</a>
+    </div>
+  </nav>
+</aside>
+
+<!-- ─── Main ───────────────────────────────────────────────── -->
+<main class="content">
+
+<!-- Hero -->
+<section class="hero" id="intro">
+  <div class="hero-grid-bg"></div>
+  <div class="hero-bignum">TX</div>
+
+  <div class="hero-eyebrow">Technical Architecture Specification</div>
+  <h1>TMP<span>BOX</span></h1>
+  <p class="hero-desc">Complete handover documentation for the disposable email service at tmpbox.lol — from JPA persistence to SMTP ingestion, AWS infrastructure, and beyond.</p>
+
+  <div class="hero-chips">
+    <span class="chip hi">Spring Boot 3</span>
+    <span class="chip hi">JPA / PostgreSQL</span>
+    <span class="chip md">Mailgun Webhooks</span>
+    <span class="chip md">AWS EC2</span>
+    <span class="chip">Nginx</span>
+    <span class="chip">Let's Encrypt</span>
+    <span class="chip">Ubuntu 22.04</span>
+    <span class="chip">Porkbun DNS</span>
+    <span class="chip md">PWA / SW</span>
+  </div>
+</section>
+
+<!-- ─── 1. Architecture ─────────────────────────────────── -->
+<section class="section" id="architecture">
+  <div class="section-header">
+    <div class="section-num">01</div>
+    <div>
+      <h2>System Architecture &amp; High-Level Design</h2>
+      <p>TMPBOX is a stateful monolith served as a single Spring Boot JAR. The frontend is a vanilla JS PWA bundled inside <code>src/main/resources/static/</code> — no separate React build step. The backend exposes a REST API consumed by the same origin, eliminating CORS complexity.</p>
+    </div>
+  </div>
+
+  <h3>Architectural Pattern</h3>
+  <p>The application follows a <strong>Monolithic Frontend-Backend</strong> pattern where the Spring Boot process both serves the static PWA assets and handles all API routes under <code>/api/**</code>. Spring Security's <code>SecurityFilterChain</code> explicitly permits static paths and API paths while denying everything else with <code>.anyRequest().denyAll()</code>.</p>
+
+  <div class="two-col">
+    <div class="info-card">
+      <h5>Frontend</h5>
+      <p>Vanilla HTML + CSS + JS. Served as static resources from the Spring Boot classpath. Registers a Service Worker (<code>service-worker.js</code>) for PWA / offline support — Cache-First for app-shell, Network-First for navigation.</p>
+    </div>
+    <div class="info-card">
+      <h5>Backend</h5>
+      <p>Spring Boot 3 monolith annotated with <code>@SpringBootApplication</code> and <code>@EnableScheduling</code>. RESTful controllers under <code>/api</code>, JPA persistence to PostgreSQL, and a <code>@Scheduled</code> cleanup job firing every 60 seconds.</p>
+    </div>
+  </div>
+
+  <h3>End-to-End Service Flow</h3>
+  <p>Lifecycle of a temporary inbox from user action to email delivery:</p>
+
+  <div class="flow-diagram">
+    <div class="flow">
+      <div class="flow-row">
+        <div class="flow-node accent">User — index.html</div>
+        <div class="flow-arrow-h">→</div>
+        <div class="flow-node">POST /api/inbox/create</div>
+        <div class="flow-arrow-h">→</div>
+        <div class="flow-node info">InboxService.createInbox()</div>
+      </div>
+      <div class="flow-row" style="justify-content:center; padding:4px 0;">
+        <div class="flow-arrow" style="align-items:flex-end; width:calc(33% + 80px);">
+          <span>↓</span>
+          <span class="flow-label">Inbox UUID + accessToken + expiryTime (+10 min)</span>
+        </div>
+      </div>
+      <div class="flow-row">
+        <div class="flow-node">Browser caches token<br><span style="font-size:9px;color:rgba(255,255,255,0.2)">sessionStorage</span></div>
+        <div class="flow-arrow-h">←</div>
+        <div class="flow-node">JSON: InboxDto</div>
+        <div class="flow-arrow-h">←</div>
+        <div class="flow-node info">DB: INSERT inbox row</div>
+      </div>
+      <div class="flow-row" style="justify-content:center;padding:10px 0 4px;">
+        <div class="flow-node warn" style="min-width:260px;">External sender → <code style="font-size:10px;background:rgba(255,190,0,0.1);color:#ffd060;">xyz@mail.tmpbox.lol</code></div>
+      </div>
+      <div class="flow-row" style="justify-content:center;padding:4px 0;">
+        <div class="flow-arrow"><span>↓</span><span class="flow-label">SMTP → Mailgun inbound route</span></div>
+      </div>
+      <div class="flow-row">
+        <div class="flow-node info">Mailgun</div>
+        <div class="flow-arrow-h">→</div>
+        <div class="flow-node">POST /api/emails/receive<br><span style="font-size:9px;color:rgba(255,255,255,0.2)">multipart/form-data webhook</span></div>
+        <div class="flow-arrow-h">→</div>
+        <div class="flow-node accent">Signature Verified</div>
+      </div>
+      <div class="flow-row" style="justify-content:center;padding:4px 0;">
+        <div class="flow-arrow"><span>↓</span><span class="flow-label">HMAC-SHA256 valid → EmailService.receiveEmail()</span></div>
+      </div>
+      <div class="flow-row">
+        <div class="flow-node info">DB: INSERT email<br><span style="font-size:9px;color:rgba(255,255,255,0.2)">linked via FK</span></div>
+        <div class="flow-arrow-h">←</div>
+        <div class="flow-node">Inbox by recipientAddress</div>
+        <div class="flow-arrow-h">←</div>
+        <div class="flow-node">exists &amp; not expired?</div>
+      </div>
+      <div class="flow-row" style="justify-content:center;padding:10px 0 4px;">
+        <div class="flow-node warn" style="min-width:220px;">Browser polls GET /api/emails/{email}<br><span style="font-size:9px;color:rgba(255,255,255,0.2)">Authorization: Bearer {token}</span></div>
+      </div>
+      <div class="flow-row" style="justify-content:center;padding:4px 0;">
+        <div class="flow-arrow"><span>↓</span><span class="flow-label">Token validated → List&lt;EmailDto&gt;</span></div>
+      </div>
+      <div class="flow-row">
+        <div class="flow-node accent">Emails rendered in inbox.html</div>
+      </div>
+    </div>
+  </div>
+
+  <h3>API Surface</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Path</th><th>Auth</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="badge green">POST</span></td><td><code>/api/inbox/create</code></td><td>None</td><td>Creates a new temporary inbox. Returns <code>InboxDto</code> with UUID, email address, access token, and expiry timestamp.</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/inbox/{email}</code></td><td>None</td><td>Retrieves inbox metadata. Used to check inbox status.</td></tr>
+        <tr><td><span class="badge blue">GET</span></td><td><code>/api/emails/{email}</code></td><td><code>Bearer {accessToken}</code></td><td>Fetches all <code>EmailDto</code> records. Validates token and expiry before responding.</td></tr>
+        <tr><td><span class="badge green">POST</span></td><td><code>/api/emails/receive</code></td><td>Mailgun HMAC</td><td>Webhook endpoint. Ingests inbound mail from Mailgun after signature verification.</td></tr>
+        <tr><td><span class="badge red">POST</span></td><td><code>/api/emails/test</code></td><td>— (DENIED)</td><td>Explicitly blocked by <code>SecurityFilterChain</code> in production.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─── 2. Data Model ─────────────────────────────────────── -->
+<section class="section" id="entities">
+  <div class="section-header">
+    <div class="section-num">02</div>
+    <div>
+      <h2>Data Modelling &amp; Persistence</h2>
+      <p>Two JPA entities form the persistence layer. The relationship is a strict parent–child: deleting an <code>Inbox</code> cascades to all of its <code>Email</code> records via <code>CascadeType.ALL</code> and <code>orphanRemoval = true</code>.</p>
+    </div>
+  </div>
+
+  <h3>Entity: Inbox</h3>
+  <p>Table: <code>inbox</code>. Each row represents one temporary mailbox session. The <code>accessToken</code> acts as a bearer credential — generated at creation time using <code>SecureRandom</code>.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Column</th><th>Java Type</th><th>DB Type</th><th>Constraint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>id</code></td><td class="td-type">UUID</td><td>uuid</td><td class="td-required">PK, generated</td><td>Auto-generated UUID v4 primary key.</td></tr>
+        <tr><td><code>email_address</code></td><td class="td-type">String</td><td>varchar</td><td class="td-required">UNIQUE, NOT NULL</td><td>Disposable address e.g. <code>abc123@mail.tmpbox.lol</code>. 10-char alphanumeric suffix via <code>SecureRandom</code>.</td></tr>
+        <tr><td><code>access_token</code></td><td class="td-type">String</td><td>varchar</td><td class="td-required">NOT NULL</td><td>32-char alphanumeric token. Passed as <code>Authorization: Bearer</code> on fetch requests.</td></tr>
+        <tr><td><code>created_at</code></td><td class="td-type">LocalDateTime</td><td>timestamp</td><td class="td-optional">nullable</td><td>Wall-clock time of inbox creation.</td></tr>
+        <tr><td><code>expiry_time</code></td><td class="td-type">LocalDateTime</td><td>timestamp</td><td class="td-optional">nullable</td><td>TTL cutoff = <code>createdAt + 10 minutes</code>.</td></tr>
+        <tr><td><code>emails</code></td><td class="td-type">List&lt;Email&gt;</td><td>— (FK target)</td><td>@OneToMany</td><td><code>CascadeType.ALL</code> + <code>orphanRemoval=true</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Entity: Email</h3>
+  <p>Table: <code>emails</code>. Stores each message received for an inbox. The <code>body</code> column uses <code>columnDefinition = "TEXT"</code> to avoid varchar length limits.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Column</th><th>Java Type</th><th>DB Type</th><th>Constraint</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>id</code></td><td class="td-type">UUID</td><td>uuid</td><td class="td-required">PK, generated</td><td>Auto-generated UUID v4 primary key.</td></tr>
+        <tr><td><code>sender</code></td><td class="td-type">String</td><td>varchar</td><td class="td-optional">nullable</td><td>Raw <code>From</code> header. Defaults to <code>"unknown"</code> if null.</td></tr>
+        <tr><td><code>subject</code></td><td class="td-type">String</td><td>varchar</td><td class="td-optional">nullable</td><td>Subject line. Defaults to <code>"(no subject)"</code> if null/blank.</td></tr>
+        <tr><td><code>body</code></td><td class="td-type">String</td><td>TEXT</td><td class="td-optional">nullable</td><td>Priority: <code>body-html</code> → <code>body-plain</code> → <code>stripped-text</code>, via <code>firstPresent()</code>.</td></tr>
+        <tr><td><code>received_at</code></td><td class="td-type">LocalDateTime</td><td>timestamp</td><td class="td-optional">nullable</td><td>Server-side timestamp set when webhook is processed.</td></tr>
+        <tr><td><code>inbox_id</code></td><td class="td-type">UUID (FK)</td><td>uuid</td><td class="td-required">FK → inbox.id</td><td>Foreign key linking email to parent inbox.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>ER Diagram</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">ER</span><span class="code-filename">Entity Relationship</span></div>
+    <pre>  ┌─────────────────────────────────────┐
+  │              inbox                  │
+  ├─────────────────────────────────────┤
+  │ id            UUID        PK        │
+  │ email_address VARCHAR     UNIQUE    │
+  │ access_token  VARCHAR     NOT NULL  │
+  │ created_at    TIMESTAMP            │
+  │ expiry_time   TIMESTAMP            │
+  └──────────────────┬──────────────────┘
+                     │ 1
+                     │ ∞  (CascadeType.ALL + orphanRemoval)
+  ┌──────────────────▼──────────────────┐
+  │              emails                 │
+  ├─────────────────────────────────────┤
+  │ id            UUID        PK        │
+  │ sender        VARCHAR              │
+  │ subject       VARCHAR              │
+  │ body          TEXT                 │
+  │ received_at   TIMESTAMP            │
+  │ inbox_id      UUID        FK→inbox  │
+  └─────────────────────────────────────┘</pre>
+  </div>
+
+  <h3>Repository Layer</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Repository</th><th>Method</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>InboxRepository</code></td><td><code>findByEmailAddress(String)</code></td><td>Locates inbox by email — used on webhook ingestion and fetch requests.</td></tr>
+        <tr><td><code>InboxRepository</code></td><td><code>findAllExpiredBefore(LocalDateTime)</code></td><td>JPQL: returns all inboxes where <code>expiry_time &lt; :now</code>. Drives the cleanup scheduler.</td></tr>
+        <tr><td><code>EmailRepository</code></td><td><code>findByInboxId(UUID)</code></td><td>Fetches all emails for a specific inbox (<code>GET /api/emails/{email}</code>).</td></tr>
+        <tr><td><code>EmailRepository</code></td><td><code>deleteByInboxId(UUID)</code></td><td><code>@Modifying</code> JPQL delete. Runs before cascade-deleting parent to avoid FK violations.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ─── 3. Retention ─────────────────────────────────────── -->
+<section class="section" id="retention">
+  <div class="section-header">
+    <div class="section-num">03</div>
+    <div>
+      <h2>Retention Logic &amp; TTL</h2>
+      <p>The disposable nature of TMPBOX is enforced at two levels: real-time request validation and a periodic background purge.</p>
+    </div>
+  </div>
+
+  <h3>TTL Constants</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Parameter</th><th>Value</th><th>Location</th></tr></thead>
+      <tbody>
+        <tr><td>Inbox TTL</td><td><strong>10 minutes</strong></td><td><code>InboxService.EXPIRY_MINUTES = 10</code></td></tr>
+        <tr><td>Cleanup interval</td><td><strong>60 seconds</strong></td><td><code>@Scheduled(fixedRate = 60000)</code> on <code>CleanupScheduler</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Dual-Layer Enforcement</h3>
+
+  <h4>Layer 1 — Runtime Rejection</h4>
+  <p>Every call to <code>EmailService.getEmails()</code> performs an in-memory expiry check. If past TTL, returns <code>410 GONE</code> — even if cleanup hasn't purged the row yet. Similarly, <code>receiveEmail()</code> silently drops webhooks targeting expired inboxes.</p>
+
+  <h4>Layer 2 — Scheduled Purge</h4>
+  <p><code>CleanupScheduler</code> fires <code>CleanupService.deleteExpiredInboxes()</code> every 60 000 ms as a single <code>@Transactional</code> operation:</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Query expired inboxes</strong>
+        <p><code>InboxRepository.findAllExpiredBefore(LocalDateTime.now())</code> — JPQL selects all rows where <code>expiry_time &lt; now</code>.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Delete child emails first</strong>
+        <p>For each expired inbox, <code>emailRepository.deleteByInboxId(inbox.getId())</code> runs a bulk JPQL DELETE, avoiding FK constraint violations and N+1 individual deletes.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Delete parent inboxes</strong>
+        <p><code>inboxRepository.deleteAll(expired)</code> removes all expired inbox rows in one batch. Logged via SLF4J at INFO level with the count.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout warn">
+    <strong>Note:</strong> <code>CascadeType.ALL</code> would handle child deletes automatically, but the explicit <code>deleteByInboxId</code> call uses a bulk JPQL DELETE to avoid loading each email entity into memory — matters at scale.
+  </div>
+</section>
+
+<!-- ─── 4. Mailgun ────────────────────────────────────────── -->
+<section class="section" id="mailgun">
+  <div class="section-header">
+    <div class="section-num">04</div>
+    <div>
+      <h2>Mail Integration Layer — Mailgun</h2>
+      <p>TMPBOX uses Mailgun as its inbound mail relay. An <strong>Inbound Route</strong> configured in the Mailgun dashboard forwards all messages addressed to <code>*@mail.tmpbox.lol</code> to the application's webhook endpoint.</p>
+    </div>
+  </div>
+
+  <h3>Inbound Route Configuration</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Setting</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Filter Expression</td><td><code>match_recipient(".*@mail\.tmpbox\.lol")</code></td></tr>
+        <tr><td>Action</td><td><code>forward("https://www.tmpbox.lol/api/emails/receive")</code></td></tr>
+        <tr><td>Priority</td><td><code>10</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout tip">
+    The controller also maps <code>/receive</code> directly via <code>@PostMapping({"/emails/receive", "/receive"})</code> for legacy compatibility.
+  </div>
+
+  <h3>Webhook Payload</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Field</th><th>Mailgun Key</th><th>Required</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>sender</code></td><td><code>sender</code></td><td class="td-optional">optional</td><td>Envelope sender address.</td></tr>
+        <tr><td><code>subject</code></td><td><code>subject</code></td><td class="td-optional">optional</td><td>Decoded subject line.</td></tr>
+        <tr><td><code>bodyHtml</code></td><td><code>body-html</code></td><td class="td-optional">optional</td><td>HTML version (preferred).</td></tr>
+        <tr><td><code>bodyPlain</code></td><td><code>body-plain</code></td><td class="td-optional">optional</td><td>Plain-text fallback.</td></tr>
+        <tr><td><code>strippedText</code></td><td><code>stripped-text</code></td><td class="td-optional">optional</td><td>Mailgun-stripped plain text (final fallback).</td></tr>
+        <tr><td><code>recipient</code></td><td><code>recipient</code></td><td class="td-required">critical</td><td>The To: address — used to look up the inbox.</td></tr>
+        <tr><td><code>timestamp</code></td><td><code>timestamp</code></td><td class="td-required">required</td><td>Unix epoch seconds. Used in HMAC validation.</td></tr>
+        <tr><td><code>token</code></td><td><code>token</code></td><td class="td-required">required</td><td>Random token concatenated with timestamp in HMAC.</td></tr>
+        <tr><td><code>signature</code></td><td><code>signature</code></td><td class="td-required">required</td><td>Hex-encoded HMAC-SHA256 over <code>timestamp + token</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="parsing">Signature Verification — HMAC-SHA256</h3>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Timestamp staleness check</strong>
+        <p>Parse the <code>timestamp</code> field as Unix epoch. Reject if <code>|now − timestamp| &gt; 300 seconds</code> (5-minute replay attack window).</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>HMAC computation</strong>
+        <p>Compute <code>HMAC-SHA256(signingKey, timestamp + token)</code> using Java's <code>javax.crypto.Mac</code>. Signing key injected from <code>${mailgun.webhook.signing-key}</code>.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Constant-time comparison</strong>
+        <p><code>MessageDigest.isEqual(computedHash, hexToBytes(signature))</code> — prevents timing attacks.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Java</span><span class="code-filename">MailgunSignatureVerifier.java — core logic</span></div>
+    <pre><span class="kw">String</span> data = timestamp + token;
+Mac mac = Mac.<span class="fn">getInstance</span>(<span class="str">"HmacSHA256"</span>);
+mac.<span class="fn">init</span>(<span class="kw">new</span> <span class="fn">SecretKeySpec</span>(
+    signingKey.<span class="fn">getBytes</span>(StandardCharsets.UTF_8), <span class="str">"HmacSHA256"</span>));
+<span class="kw">byte</span>[] computedHash = mac.<span class="fn">doFinal</span>(data.<span class="fn">getBytes</span>(StandardCharsets.UTF_8));
+<span class="kw">byte</span>[] providedHash  = <span class="fn">hexToBytes</span>(signature);
+
+<span class="cm">// Constant-time comparison — prevents timing side-channels</span>
+<span class="kw">return</span> MessageDigest.<span class="fn">isEqual</span>(computedHash, providedHash);</pre>
+  </div>
+
+  <h3>Body Selection Priority</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Java</span><span class="code-filename">EmailController.java</span></div>
+    <pre><span class="kw">String</span> body = <span class="fn">firstPresent</span>(bodyHtml, bodyPlain, strippedText);
+<span class="cm">// Priority: body-html → body-plain → stripped-text → ""</span></pre>
+  </div>
+
+  <div class="callout info">
+    <strong>Attachment Note:</strong> The current implementation does not persist binary attachments. Extending would require an <code>Attachment</code> entity with an S3 key field and an upload step inside <code>EmailService.receiveEmail()</code>.
+  </div>
+</section>
+
+<!-- ─── 5. AWS ────────────────────────────────────────────── -->
+<section class="section" id="aws">
+  <div class="section-header">
+    <div class="section-num">05</div>
+    <div>
+      <h2>Infrastructure — AWS Stack</h2>
+      <p>TMPBOX runs on an AWS EC2 instance (Ubuntu 22.04 LTS, t3.micro) behind an Elastic IP. The JAR is deployed manually via SCP and managed by systemd.</p>
+    </div>
+  </div>
+
+  <h3>AWS Components</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Service</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>Compute</td><td>EC2 — t3.micro</td><td>Hosts the Spring Boot JAR. Ports 22, 80, 443 opened in Security Group.</td></tr>
+        <tr><td>Networking</td><td>Elastic IP — <code>13.205.79.197</code></td><td>Static IPv4. Regular EC2 IPs change on restart — Elastic IP is permanent for stable DNS.</td></tr>
+        <tr><td>Storage</td><td>EBS (default)</td><td>Root volume. 8 GB gp3 is sufficient for current scope.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Database Setup (PostgreSQL)</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">SQL</span><span class="code-filename">PostgreSQL bootstrap</span></div>
+    <pre><span class="cm">-- Run as postgres superuser</span>
+<span class="kw">CREATE DATABASE</span> tempmail;
+<span class="kw">CREATE USER</span> tempmail_user <span class="kw">WITH PASSWORD</span> <span class="str">'tempmail'</span>;
+<span class="kw">GRANT ALL PRIVILEGES ON DATABASE</span> tempmail <span class="kw">TO</span> tempmail_user;</pre>
+  </div>
+
+  <h3 id="systemd">systemd Service Unit</h3>
+  <p>The Spring Boot JAR is daemonised using a <code>systemd</code> unit file so the process auto-restarts on failure and survives reboots.</p>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">INI</span><span class="code-filename">/etc/systemd/system/tempmail.service</span></div>
+    <pre>[<span class="fn">Unit</span>]
+Description=TMPBOX Spring Boot Application
+After=network.target
+
+[<span class="fn">Service</span>]
+<span class="kw">Type</span>=simple
+<span class="kw">User</span>=ubuntu
+<span class="kw">WorkingDirectory</span>=/home/ubuntu
+<span class="kw">ExecStart</span>=/usr/bin/java -Xms256m -Xmx512m \
+    -jar /home/ubuntu/tempmail-0.0.1-SNAPSHOT.jar
+
+<span class="kw">Restart</span>=on-failure
+<span class="kw">RestartSec</span>=10
+
+<span class="kw">StandardOutput</span>=journal
+<span class="kw">StandardError</span>=journal
+<span class="kw">SyslogIdentifier</span>=tempmail
+
+[<span class="fn">Install</span>]
+<span class="kw">WantedBy</span>=multi-user.target</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">systemd bootstrap commands</span></div>
+    <pre><span class="cm"># Reload, enable, start</span>
+sudo systemctl daemon-reload
+sudo systemctl enable tempmail
+sudo systemctl start tempmail
+sudo systemctl status tempmail
+
+<span class="cm"># Tail live logs</span>
+sudo journalctl -u tempmail -f</pre>
+  </div>
+</section>
+
+<!-- ─── 6. Nginx ──────────────────────────────────────────── -->
+<section class="section" id="nginx">
+  <div class="section-header">
+    <div class="section-num">06</div>
+    <div>
+      <h2>Networking — Nginx Reverse Proxy</h2>
+      <p>Nginx sits in front of the Spring Boot process, handling TLS termination and proxying HTTP/HTTPS traffic on ports 80 and 443 to the application on port 8080. Without Nginx, users would need to type <code>http://tmpbox.lol:8080</code>.</p>
+    </div>
+  </div>
+
+  <h3>Server Block</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Nginx</span><span class="code-filename">/etc/nginx/sites-available/tempmail</span></div>
+    <pre><span class="cm"># Redirect HTTP → HTTPS</span>
+<span class="kw">server</span> {
+    <span class="fn">listen</span> 80;
+    <span class="fn">server_name</span> tmpbox.lol www.tmpbox.lol;
+    <span class="fn">return</span> 301 https://$host$request_uri;
+}
+
+<span class="kw">server</span> {
+    <span class="fn">listen</span> 443 ssl http2;
+    <span class="fn">server_name</span> tmpbox.lol www.tmpbox.lol;
+
+    <span class="cm"># SSL — managed by Certbot</span>
+    <span class="fn">ssl_certificate</span>     /etc/letsencrypt/live/tmpbox.lol/fullchain.pem;
+    <span class="fn">ssl_certificate_key</span> /etc/letsencrypt/live/tmpbox.lol/privkey.pem;
+    <span class="fn">include</span>             /etc/letsencrypt/options-ssl-nginx.conf;
+
+    <span class="cm"># Security headers</span>
+    <span class="fn">add_header</span> X-Frame-Options        DENY always;
+    <span class="fn">add_header</span> X-Content-Type-Options nosniff always;
+    <span class="fn">add_header</span> Referrer-Policy        strict-origin-when-cross-origin always;
+
+    <span class="cm"># Proxy all traffic to Spring Boot</span>
+    <span class="kw">location</span> / {
+        <span class="fn">proxy_pass</span>          http://127.0.0.1:8080;
+        <span class="fn">proxy_set_header</span>    Host              $host;
+        <span class="fn">proxy_set_header</span>    X-Real-IP         $remote_addr;
+        <span class="fn">proxy_set_header</span>    X-Forwarded-For   $proxy_add_x_forwarded_for;
+        <span class="fn">proxy_set_header</span>    X-Forwarded-Proto $scheme;
+    }
+
+    <span class="cm"># Mailgun webhook — no rate limit, verified by HMAC</span>
+    <span class="kw">location</span> /api/emails/receive {
+        <span class="fn">proxy_pass</span> http://127.0.0.1:8080;
+        <span class="fn">client_max_body_size</span> 25m;
+    }
+}</pre>
+  </div>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">Enable and test</span></div>
+    <pre>sudo ln -s /etc/nginx/sites-available/tempmail /etc/nginx/sites-enabled/
+sudo nginx -t        <span class="cm"># test config for errors</span>
+sudo systemctl restart nginx</pre>
+  </div>
+</section>
+
+<!-- ─── 7. SSL ─────────────────────────────────────────────── -->
+<section class="section" id="ssl">
+  <div class="section-header">
+    <div class="section-num">07</div>
+    <div>
+      <h2>SSL / TLS — Certbot &amp; Let's Encrypt</h2>
+      <p>TLS certificates are provisioned and auto-renewed by Certbot. The <code>--nginx</code> plugin handles server block modification automatically and sets up a renewal timer.</p>
+    </div>
+  </div>
+
+  <h3>Initial Provisioning</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">Certificate issuance</span></div>
+    <pre><span class="cm"># Install Certbot + Nginx plugin</span>
+sudo apt-get update
+sudo apt-get install -y certbot python3-certbot-nginx
+
+<span class="cm"># Issue certificate for apex + www</span>
+sudo certbot --nginx \
+    -d tmpbox.lol \
+    -d www.tmpbox.lol
+
+<span class="cm"># Verify and reload</span>
+sudo nginx -t && sudo systemctl reload nginx</pre>
+  </div>
+
+  <h3>Auto-renewal</h3>
+  <p>Certbot installs a systemd timer (<code>certbot.timer</code>) that fires twice daily and runs <code>certbot renew</code>. Renewal triggers ~30 days before expiry. The <code>--nginx</code> plugin reloads Nginx automatically on success.</p>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">Verify renewal</span></div>
+    <pre>sudo systemctl status certbot.timer
+sudo certbot renew --dry-run   <span class="cm"># test dry run</span></pre>
+  </div>
+
+  <div class="callout tip">
+    Spring Security enforces HSTS via <code>Strict-Transport-Security: max-age=31536000; includeSubDomains</code>, ensuring browsers remember HTTPS for 1 year even if a redirect is missed.
+  </div>
+</section>
+
+<!-- ─── 8. DNS ─────────────────────────────────────────────── -->
+<section class="section" id="dns">
+  <div class="section-header">
+    <div class="section-num">08</div>
+    <div>
+      <h2>DNS Configuration — Porkbun</h2>
+      <p>The domain <code>tmpbox.lol</code> is registered at Porkbun. Three record types are required: A-records for web traffic, CNAME for www, and MX-records for Mailgun inbound routing.</p>
+    </div>
+  </div>
+
+  <h3>Required DNS Records</h3>
+  <div class="table-wrap">
+    <table class="dns-row">
+      <thead><tr><th>Type</th><th>Host</th><th>Value / Points To</th><th>TTL</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>A</td><td><code>tmpbox.lol</code></td><td><code>13.205.79.197</code></td><td>300</td><td>Apex domain → EC2 Elastic IP</td></tr>
+        <tr><td>CNAME</td><td><code>www</code></td><td><code>tmpbox.lol</code></td><td>300</td><td>www subdomain → apex</td></tr>
+        <tr><td>MX</td><td><code>mail.tmpbox.lol</code></td><td><code>mxa.mailgun.org</code></td><td>300</td><td>Mailgun inbound relay (priority 10)</td></tr>
+        <tr><td>MX</td><td><code>mail.tmpbox.lol</code></td><td><code>mxb.mailgun.org</code></td><td>300</td><td>Mailgun inbound relay (priority 10)</td></tr>
+        <tr><td>TXT</td><td><code>mail.tmpbox.lol</code></td><td><code>v=spf1 include:mailgun.org ~all</code></td><td>300</td><td>SPF — authorises Mailgun to send</td></tr>
+        <tr><td>TXT</td><td><code>pic._domainkey.mail</code></td><td><code>&lt;Mailgun DKIM value&gt;</code></td><td>300</td><td>DKIM signing key</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout warn">
+    <strong>Critical:</strong> MX records must be scoped to <code>mail.tmpbox.lol</code> — not the apex domain — because Mailgun inbound routing is configured for the subdomain. Pointing MX at the apex would interfere with other mail handling.
+  </div>
+
+  <h3>Domain Verification</h3>
+  <p>After adding DNS records: Mailgun → Sending → Domains → <code>mail.tmpbox.lol</code> → Verify DNS Records. Mailgun checks SPF, DKIM, and MX. Propagation is typically 15–30 minutes, up to 48 hours.</p>
+</section>
+
+<!-- ─── 9. Security ───────────────────────────────────────── -->
+<section class="section" id="security">
+  <div class="section-header">
+    <div class="section-num">09</div>
+    <div>
+      <h2>Security Hardening</h2>
+      <p>Multiple defence-in-depth layers protect against XSS in email bodies, CSRF, webhook forgery, and API abuse.</p>
+    </div>
+  </div>
+
+  <h3>XSS in Email Bodies</h3>
+  <p>Email bodies are stored as raw HTML. The frontend must not use <code>innerHTML</code> without sanitisation. DOMPurify integration at the render site:</p>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">JavaScript</span><span class="code-filename">inbox.js — safe body rendering</span></div>
+    <pre><span class="kw">import</span> DOMPurify <span class="kw">from</span> <span class="str">'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.5/purify.min.js'</span>;
+
+<span class="kw">function</span> <span class="fn">renderBody</span>(rawHtml) {
+    <span class="kw">const</span> clean = DOMPurify.<span class="fn">sanitize</span>(rawHtml, {
+        ALLOWED_TAGS: [<span class="str">'p'</span>, <span class="str">'br'</span>, <span class="str">'b'</span>, <span class="str">'i'</span>, <span class="str">'em'</span>, <span class="str">'strong'</span>, <span class="str">'a'</span>, <span class="str">'ul'</span>, <span class="str">'ol'</span>, <span class="str">'li'</span>, <span class="str">'img'</span>],
+        ALLOWED_ATTR: [<span class="str">'href'</span>, <span class="str">'src'</span>, <span class="str">'alt'</span>, <span class="str">'style'</span>],
+        FORCE_BODY: <span class="kw">true</span>
+    });
+    emailBodyDiv.innerHTML = clean;
+}</pre>
+  </div>
+
+  <h3>Content Security Policy</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">HTTP Header</span><span class="code-filename">Content-Security-Policy</span></div>
+    <pre>default-src 'self';
+script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline';
+style-src  'self' https://fonts.googleapis.com 'unsafe-inline';
+font-src   'self' https://fonts.googleapis.com https://fonts.gstatic.com;
+object-src 'none';
+frame-ancestors 'none';</pre>
+  </div>
+
+  <div class="callout warn">
+    <strong>'unsafe-inline'</strong> is present for scripts and styles. A future hardening pass should replace this with nonce-based CSP to eliminate inline execution vectors.
+  </div>
+
+  <h3>Security Headers Summary</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Header</th><th>Value</th><th>Set By</th></tr></thead>
+      <tbody>
+        <tr><td><code>Strict-Transport-Security</code></td><td><code>max-age=31536000; includeSubDomains</code></td><td>Spring Security</td></tr>
+        <tr><td><code>X-Frame-Options</code></td><td><code>DENY</code></td><td>Spring Security + Nginx</td></tr>
+        <tr><td><code>X-Content-Type-Options</code></td><td><code>nosniff</code></td><td>Nginx</td></tr>
+        <tr><td><code>Referrer-Policy</code></td><td><code>strict-origin-when-cross-origin</code></td><td>Nginx</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Token Authentication</h3>
+  <p>The <code>accessToken</code> is a 32-character alphanumeric string from <code>SecureRandom</code> (~186 bits of entropy). The application is fully stateless: <code>SessionCreationPolicy.STATELESS</code> prevents server-side sessions. CSRF protection is disabled — correct for a stateless Bearer-token API with no cookie auth.</p>
+</section>
+
+<!-- ─── 10. Deploy ────────────────────────────────────────── -->
+<section class="section" id="deploy">
+  <div class="section-header">
+    <div class="section-num">10</div>
+    <div>
+      <h2>Deployment Workflow</h2>
+      <p>Three steps every time. Build, upload, restart. That's it.</p>
+    </div>
+  </div>
+
+  <h3>Standard Deploy — 3 Steps</h3>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <strong>Build new JAR (local machine)</strong>
+        <div class="code-block" style="margin:8px 0 0;">
+          <div class="code-header"><span class="code-lang">Bash</span></div>
+          <pre>cd ~/SpringBootApplications/tempmail
+mvn clean package -DskipTests
+<span class="cm"># Output: target/tempmail-0.0.1-SNAPSHOT.jar</span></pre>
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <strong>Upload to EC2 via SCP</strong>
+        <div class="code-block" style="margin:8px 0 0;">
+          <div class="code-header"><span class="code-lang">Bash</span></div>
+          <pre>scp -i ~/Downloads/vidhan.pem \
+    target/tempmail-0.0.1-SNAPSHOT.jar \
+    ubuntu@13.205.79.197:/home/ubuntu/</pre>
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <strong>Restart the service on EC2</strong>
+        <div class="code-block" style="margin:8px 0 0;">
+          <div class="code-header"><span class="code-lang">Bash</span></div>
+          <pre>ssh -i ~/Downloads/vidhan.pem ubuntu@13.205.79.197
+sudo systemctl restart tempmail
+sudo systemctl status tempmail   <span class="cm"># confirm active</span></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>One-Shot Deploy Script</h3>
+  <p>Automate all three steps with a local shell script:</p>
+
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">deploy.sh (run from project root)</span></div>
+    <pre>#!/bin/bash
+<span class="kw">set</span> -e
+
+echo <span class="str">"→ Building JAR..."</span>
+mvn clean package -DskipTests
+
+echo <span class="str">"→ Uploading to EC2..."</span>
+scp -i ~/Downloads/vidhan.pem \
+    target/tempmail-0.0.1-SNAPSHOT.jar \
+    ubuntu@<span class="num">13.205.79.197</span>:/home/ubuntu/
+
+echo <span class="str">"→ Restarting service..."</span>
+ssh -i ~/Downloads/vidhan.pem ubuntu@<span class="num">13.205.79.197</span> \
+    <span class="str">"sudo systemctl restart tempmail"</span>
+
+echo <span class="str">"✓ Deployed successfully!"</span></pre>
+  </div>
+
+  <h3>Useful Runtime Commands</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Bash</span><span class="code-filename">Operations reference</span></div>
+    <pre><span class="cm"># Connect</span>
+ssh -i ~/Downloads/vidhan.pem ubuntu@13.205.79.197
+
+<span class="cm"># Service control</span>
+sudo systemctl status tempmail     <span class="cm"># health check</span>
+sudo systemctl restart tempmail    <span class="cm"># restart</span>
+sudo systemctl stop tempmail       <span class="cm"># stop</span>
+sudo systemctl start tempmail      <span class="cm"># start</span>
+
+<span class="cm"># Logs</span>
+sudo journalctl -u tempmail -f     <span class="cm"># live tail</span>
+sudo journalctl -u tempmail -n 50  <span class="cm"># last 50 lines</span>
+
+<span class="cm"># Quick health ping</span>
+curl -s http://localhost:8080/api/inbox/create -X POST | python3 -m json.tool</pre>
+  </div>
+
+  <h3 id="env">Environment Variable Reference</h3>
+  <div class="code-block">
+    <div class="code-header"><span class="code-lang">Properties</span><span class="code-filename">application.properties (production)</span></div>
+    <pre><span class="cm"># Spring datasource</span>
+<span class="fn">spring.datasource.url</span>=jdbc:postgresql://localhost:5432/tempmail
+<span class="fn">spring.datasource.username</span>=tempmail_user
+<span class="fn">spring.datasource.password</span>=&lt;REDACTED&gt;
+
+<span class="cm"># Mailgun webhook signing key (dashboard → Webhooks → Signing key)</span>
+<span class="fn">mailgun.webhook.signing-key</span>=&lt;REDACTED&gt;
+
+<span class="cm"># Server</span>
+<span class="fn">server.port</span>=8080
+
+<span class="cm"># JPA (use validate in prod; create-drop only in dev)</span>
+<span class="fn">spring.jpa.hibernate.ddl-auto</span>=update</pre>
+  </div>
+
+  <div class="callout danger">
+    <strong>Never commit</strong> <code>application.properties</code> with production credentials to version control. Add to <code>.gitignore</code>. Rotate the Mailgun signing key immediately if accidentally exposed.
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="doc-footer">
+  <div>
+    <strong>TMPBOX</strong> &nbsp;Technical Specification &nbsp;·&nbsp;
+    Generated 2026-05-06 &nbsp;·&nbsp;
+    <a href="https://www.tmpbox.lol" target="_blank">tmpbox.lol ↗</a>
+  </div>
+  <div>
+    Spring Boot 3 · Mailgun · AWS EC2 · Ubuntu 22.04 · Nginx · Certbot
+  </div>
+</footer>
+
+</main>
+
+<script>
+// Progress bar
+const progress = document.getElementById('progress');
+window.addEventListener('scroll', () => {
+  const total = document.body.scrollHeight - window.innerHeight;
+  progress.style.width = total > 0 ? (window.scrollY / total) * 100 + '%' : '0%';
+});
+
+// Active nav on scroll
+const sections = document.querySelectorAll('[id]');
+const navLinks = document.querySelectorAll('.nav-link');
+
+const obs = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(l => l.classList.remove('active'));
+      const match = document.querySelector(`.nav-link[href="#${e.target.id}"]`);
+      if (match) match.classList.add('active');
+    }
+  });
+}, { rootMargin: '-20% 0px -65% 0px' });
+
+sections.forEach(s => obs.observe(s));
+</script>
+</body>
+</html>
